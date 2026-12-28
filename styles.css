@@ -1,0 +1,288 @@
+/* Colours come from Discord's own tokens, so the card follows the active theme.
+   When the voice note pill is found, paint, size and radius are copied from it at
+   runtime (see usePillAttach.ts) so the card reads as the pill stretched down. */
+
+.vc-vt-row,
+.vc-vt-card {
+    --vt-fg: var(--text-default, #dbdee1);
+    --vt-fg-muted: var(--text-muted, #b5bac1);
+    --vt-accent: var(--brand-500, var(--brand-experiment, #5865f2));
+    --vt-surface: var(--background-surface-high, var(--background-secondary-alt, #2b2d31));
+    --vt-border: color-mix(in oklab, var(--vt-surface), var(--vt-fg) 10%);
+    --vt-hover: color-mix(in oklab, var(--vt-fg) 8%, transparent);
+    --vt-press: color-mix(in oklab, var(--vt-fg) 12%, transparent);
+}
+
+/* ClientTheme tint: use its hue instead of blurple, keeping a little brand so a
+   desaturated theme still gets a usable accent. */
+:root:has(#vc-clientTheme-vars) .vc-vt-row,
+:root:has(#vc-clientTheme-vars) .vc-vt-card {
+    --vt-accent: color-mix(in oklab,
+        hsl(var(--theme-h) var(--theme-s) 62%),
+        var(--brand-500, #5865f2) 40%);
+}
+
+:root.theme-light:has(#vc-clientTheme-vars) .vc-vt-row,
+:root:has(#vc-clientTheme-vars) .theme-light .vc-vt-row,
+:root.theme-light:has(#vc-clientTheme-vars) .vc-vt-card,
+:root:has(#vc-clientTheme-vars) .theme-light .vc-vt-card {
+    --vt-accent: color-mix(in oklab,
+        hsl(var(--theme-h) var(--theme-s) 46%),
+        var(--brand-500, #5865f2) 25%);
+}
+
+/* ---- collapsed launcher ---- */
+
+.vc-vt-row {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    margin-top: -2px;
+    font: inherit;
+}
+
+.vc-vt-launch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--vt-fg-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    opacity: 0.8;
+    cursor: pointer;
+    transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.vc-vt-launch:hover {
+    background: color-mix(in oklab, var(--vt-fg) 5%, transparent);
+    opacity: 1;
+}
+
+.vc-vt-launch:active {
+    background: var(--vt-press);
+}
+
+.vc-vt-launch:focus-visible {
+    outline: 2px solid var(--vt-accent);
+    outline-offset: 1px;
+}
+
+.vc-vt-launch svg {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    opacity: 0.55;
+}
+
+.vc-vt-launch:hover svg {
+    opacity: 0.9;
+}
+
+/* ---- card ---- */
+
+.vc-vt-card {
+    position: relative;
+    box-sizing: border-box;
+    width: min(100%, 560px);
+    margin-top: 2px;
+    padding: 0 19px;
+    border: 1px solid var(--vt-border);
+    border-radius: 15px;
+    background: var(--vt-surface);
+    color: var(--vt-fg);
+    /* Clips the content while the height slides, and the sweep. */
+    overflow: hidden;
+}
+
+/* Sweep highlight over the whole shape (pill included, the card sits behind it).
+   Invisible until playSweep() in usePillAttach.ts moves it across. */
+.vc-vt-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 55%;
+    height: 130%;
+    pointer-events: none;
+    opacity: 0;
+    background-image: linear-gradient(115deg, transparent 24%, rgb(255 255 255 / 8%) 40%, rgb(255 255 255 / 16%) 50%, rgb(255 255 255 / 8%) 60%, transparent 76%);
+}
+
+.theme-light .vc-vt-card::after {
+    background-image: linear-gradient(115deg, transparent 24%, rgb(0 0 0 / 5%) 40%, rgb(0 0 0 / 9%) 50%, rgb(0 0 0 / 5%) 60%, transparent 76%);
+}
+
+.vc-vt-body {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    padding-top: 14px;
+}
+
+.vc-vt-rule {
+    flex: 0 0 3px;
+    border-radius: 999px;
+    background: var(--vt-accent);
+}
+
+.vc-vt-rule-pulse {
+    animation: vc-vt-breathe 2s ease-in-out infinite;
+}
+
+.vc-vt-text {
+    margin: 0;
+    padding: 1px 0;
+    min-width: 0;
+    font-size: 1rem;
+    line-height: 1.55rem;
+    color: var(--vt-fg);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+    user-select: text;
+}
+
+.vc-vt-text-muted {
+    color: var(--vt-fg-muted);
+}
+
+.vc-vt-text-danger {
+    color: var(--text-danger, #f23f43);
+}
+
+/* ---- loading skeleton ---- */
+
+.vc-vt-skeleton {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 6px 0 4px;
+}
+
+.vc-vt-skeleton span {
+    height: 10px;
+    border-radius: 5px;
+    background: color-mix(in oklab, var(--vt-fg) 13%, transparent);
+    animation: vc-vt-shimmer 1.8s ease-in-out infinite;
+}
+
+.vc-vt-skeleton span:nth-child(2) {
+    width: 58%;
+    animation-delay: 150ms;
+}
+
+/* ---- footer ---- */
+
+.vc-vt-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 15px;
+    padding-bottom: 14px;
+}
+
+.vc-vt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 12px;
+    border-radius: 999px;
+    background: var(--vt-hover);
+    color: var(--vt-fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    cursor: default;
+    pointer-events: none;
+    user-select: none;
+}
+
+.vc-vt-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--vt-accent);
+}
+
+.vc-vt-dot-pulse {
+    animation: vc-vt-breathe 2s ease-in-out infinite;
+}
+
+.vc-vt-action {
+    flex: 0 0 auto;
+    margin-right: -7px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--vt-fg-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.vc-vt-action:hover {
+    background: var(--vt-hover);
+    color: var(--vt-fg);
+}
+
+.vc-vt-action:active {
+    background: var(--vt-press);
+}
+
+.vc-vt-action:focus-visible {
+    outline: 2px solid var(--vt-accent);
+    outline-offset: 1px;
+}
+
+/* ---- motion ----
+   Opening, closing, the launcher and the sweep are driven from usePillAttach.ts.
+   Only the looping "still working" pulses live here. */
+
+@keyframes vc-vt-breathe {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.55;
+        transform: scale(0.86);
+    }
+}
+
+@keyframes vc-vt-shimmer {
+    0%,
+    100% {
+        opacity: 0.45;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vc-vt-dot-pulse,
+    .vc-vt-rule-pulse,
+    .vc-vt-skeleton span {
+        animation: none;
+    }
+
+    .vc-vt-launch,
+    .vc-vt-action {
+        transition: none;
+    }
+}
