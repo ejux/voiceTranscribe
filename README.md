@@ -1,35 +1,55 @@
-# VoiceTranscribe
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/title-dark.png">
+    <img src="docs/media/title-light.png" alt="VoiceTranscribe" width="380">
+  </picture>
+</p>
 
-Local, on-device transcription for Discord voice messages, shown right under the message.
+<p align="center">
+  <b>Read Discord voice messages instead of listening to them.</b><br>
+  A Vencord plugin that turns them into text on your own PC.
+</p>
 
-- **Nothing leaves your machine.** Audio is downloaded from Discord, decoded in the renderer, and
-  transcribed in Discord's main process by a local CPU model.
-- **Transcribed once per voice note.** The transcript is saved in IndexedDB by attachment id, so
-  showing it again, even after restarting Discord or switching accounts, needs no download and no
-  model run. The audio itself is thrown away once the transcript is saved, unless you turn on
-  **Keep audio**. If transcription fails, the audio is kept so Retry doesn't download it again.
-- **No API keys, no cloud, no logs.** There is no network call to any speech service.
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#install-with-claude-code"><b>Install with Claude</b></a> ·
+  <a href="docs/details.md#settings"><b>Settings</b></a> ·
+  <a href="docs/details.md"><b>Details</b></a>
+</p>
 
-## How it works
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/chat.png">
+    <img src="docs/media/demo.webp" alt="Clicking Transcribe under a voice message slides open a card with its transcript. Hide tucks it away again." width="580">
+  </picture><br>
+  <sub>The real plugin interface in an example chat. The people are made up and the voice was computer-generated.</sub>
+</p>
 
-```
-click "Transcribe"
-  -> main process fetches the attachment once (Electron net.fetch, Discord CDN only)
-  -> renderer decodes ogg/opus with Web Audio, resamples to 16 kHz mono Float32
-  -> IPC -> native.ts (Discord main process)
-  -> sherpa-onnx-node runs the chosen speech model on CPU
-  -> { text } -> cached in IndexedDB (voiceTranscribe:text:<attachmentId>)
-  -> audio dropped, or saved as voiceTranscribe:audio:<attachmentId> with Keep audio on
-  -> UI re-renders: transcript appears under the voice message, chat reflows
-```
+<p align="center">
+  <img src="docs/media/claims.png" alt="Runs on your PC with no cloud speech service. 71 MB model that needs no graphics card. About 2 seconds for a 43-second voice note." width="100%">
+</p>
 
-Model load is lazy (first transcribe only) and the model is unloaded from RAM after
-5 idle minutes (configurable). Idle RAM cost is 0. Both models are English only.
+<p align="center">
+  <sub>*Measured on an Intel Core i9-11900K. Loading the model takes about 2 more seconds after a break.</sub>
+</p>
 
-## Install (Windows x64, about 10 minutes)
+<h2 align="center">What you get</h2>
 
-You need [Git](https://git-scm.com/downloads) and [Node.js 22 or newer](https://nodejs.org), and the
-normal Discord desktop app. Run these in PowerShell, one line at a time.
+- **One click:** press **Transcribe** under any voice message and the text slides out of it.
+- **Private:** the audio is downloaded from Discord and transcribed on your PC. It isn't sent to anyone.
+- **Saved:** a transcript is kept after the first time, so opening it again is instant, even after a restart.
+- **Easy to copy:** hover the message and use **Copy voice note**.
+- **Fits in:** the card takes its colours from your Discord theme.
+
+<h2 align="center">What you need</h2>
+
+- **Windows (x64)** and the normal Discord desktop app
+- **[Git](https://git-scm.com/downloads)** and **[Node.js 22 or newer](https://nodejs.org)**
+- **Voice messages in English.** The speech models don't understand other languages.
+
+<h2 align="center">Install</h2>
+
+It takes about 10 minutes. Run these in PowerShell, one line at a time.
 
 1. Get Vencord's source code. Discord will load Vencord from this folder, so keep it.
 
@@ -62,65 +82,25 @@ normal Discord desktop app. Run these in PowerShell, one line at a time.
 
 5. Open Discord, go to User Settings > Vencord > Plugins, and turn on **VoiceTranscribe**.
 
-If a Discord update removes Vencord, repeat step 4.
+If a Discord update removes Vencord, repeat step 4. For anything else, see
+[troubleshooting](docs/details.md#troubleshooting).
 
-`setup.mjs` only writes to `%APPDATA%\Vencord\voiceTranscribe\`. For the larger Parakeet TDT 0.6B v2
-model (661 MB), run it again with `parakeet` at the end, then pick it under **Speech model** in the
-plugin settings.
-
-### Installing with Claude Code
+<h2 align="center">Install with Claude Code</h2>
 
 Paste this:
 
 > Install this Vencord plugin for me: https://github.com/ejux/voiceTranscribe. Read the source files
-> first and tell me if anything looks unsafe. Then follow the Install section of its README.
+> first and tell me if anything looks unsafe. Then follow the Install section of its README and the notes
+> for AI assistants in docs/details.md.
 
-Notes for the assistant:
+---
 
-- Check for an existing Vencord source checkout before cloning a new one. If there is one, update it
-  only if it has no local changes.
-- Every folder in `src/userplugins` must be a plugin, or the build fails. Prefix others with `_`.
-- Get the user's OK before the downloads in step 3 and before step 4, which changes their Discord
-  install. The user must quit Discord themselves.
-- If your app is sandboxed, run `setup.mjs` in the user's own terminal so the files land in the real
-  `%APPDATA%`.
-- Success is: the build exits with 0, `setup.mjs` prints "Done.", and the installer prints "Success!".
-- These steps don't cover Vesktop or Discord in a browser.
+<p align="center">
+  <a href="docs/details.md#how-it-works"><b>How it works</b></a> ·
+  <a href="THIRD_PARTY.md"><b>Third-party parts</b></a> ·
+  <a href="LICENSE"><b>License</b></a>
+</p>
 
-## Settings
-
-| Setting | Default | Meaning |
-|---|---|---|
-| Speech model | Peel Listen 1 | Which model transcribes. Each needs its own download first. |
-| Threads | 6 | CPU threads for inference (1–32). Peel Listen 1 uses at most 2, because more slow it down. |
-| Unload after idle minutes | 5 | Free the model from RAM after this many idle minutes. 0 = keep loaded until Discord quits. |
-| Keep audio | Off | Also save the downloaded audio after a note is transcribed. |
-| Animations | On | Animate opening and closing transcripts. |
-
-## Test checklist
-
-1. Open a chat with a voice message. Under it there should be a small "Transcribe" row.
-2. Click it: `Fetching voice note…` → `Preparing audio…` → `Transcribing…` → transcript box.
-3. Hover the message: Discord's hover toolbar shows a **Copy voice note** button next to the other actions.
-4. Click **Hide**, then **Show transcription** — no network, no spinner, instant. The reveal
-   shimmer only plays the first time a note is ever transcribed, never on re-show or restart.
-5. Scroll away and back, or restart Discord — cached transcripts show "Show transcription" without
-   touching the model.
-6. Watch the Vencord console (Ctrl+Shift+I → Console) for any `VoiceTranscribe` errors.
-
-## Troubleshooting
-
-- **"Local speech model isn't installed yet"** — run `setup.mjs` again; check
-  `%APPDATA%\Vencord\voiceTranscribe\models\` has a folder for your chosen model with 4 files.
-- **"Native helper unavailable"** — `dist\patcher.js` is stale; repeat the build in step 3 and then step 4.
-- **"Couldn't download the voice note (HTTP 403/404)"** — Discord attachment links expire. Scroll
-  the chat or reload the message so Discord refreshes the link, then retry.
-- **Button doesn't appear** — make sure the message actually is a voice message (waveform/duration
-  attachment). Text-only and normal audio attachments are ignored.
-- **`node` EINVAL / npm not found in setup.mjs** — run it from a normal PowerShell with Node on PATH.
-
-## Uninstall
-
-Disable the plugin in Vencord. To free the model + cache: delete
-`%APPDATA%\Vencord\voiceTranscribe\`. To wipe transcripts/audio cache: DevTools →
-Application → IndexedDB → `VencordData` → keys starting with `voiceTranscribe:`.
+<p align="center">
+  <sub>Released under GPL-3.0-or-later. Speech model: <a href="https://huggingface.co/BananaPeelLabs/peel-listen-1">Peel Listen 1</a> by Banana Peel Labs. Not affiliated with Discord or Vencord. Client mods are against Discord's terms, so use it at your own risk.</sub>
+</p>
