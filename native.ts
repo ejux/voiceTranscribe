@@ -16,6 +16,7 @@ import { join } from "path";
 // Folder names must match setup.mjs.
 const MODELS = {
     peel: {
+        name: "Peel Listen 1",
         dir: "peel-listen-1-71mb",
         // It skips words past 30 s, so longer notes are cut into pieces.
         splits: true,
@@ -26,6 +27,7 @@ const MODELS = {
         decoding: { decodingMethod: "modified_beam_search", maxActivePaths: 4 },
     },
     parakeet: {
+        name: "Parakeet TDT 0.6B v2",
         dir: "parakeet-tdt-0.6b-v2-int8",
         splits: false,
         maxThreads: 32,
@@ -33,15 +35,27 @@ const MODELS = {
         config: { modelType: "nemo_transducer" },
         decoding: {},
     },
+    // Any transducer the user picked. setup.mjs checks that it loads before installing it.
+    custom: {
+        name: "Your own model",
+        dir: "custom",
+        splits: true,
+        maxThreads: 32,
+        lowPriority: true,
+        // Empty: the engine reads the type from the model file.
+        config: { modelType: "" },
+        decoding: {},
+    },
 };
 export type ModelId = keyof typeof MODELS;
 
-const getModel = (id?: ModelId) => MODELS[id ?? "peel"] ?? MODELS.peel;
+const getModel = (id: ModelId) => MODELS[id];
 const MODEL_FILES = ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"];
 const SAMPLE_RATE = 16000;
 const MAX_SECONDS = 15 * 60;
 
 export interface TranscribeOptions {
+    /** Falls back to any installed model when this one is not installed. */
     model?: ModelId;
     threads?: number;
     /** 0 = never unload while Discord is running */
@@ -62,12 +76,22 @@ function runtimeModulePath() {
     return join(getDataDir(), "runtime", "node_modules", "sherpa-onnx-node");
 }
 
-function modelPath(id?: ModelId) {
+function modelPath(id: ModelId) {
     return join(getDataDir(), "models", getModel(id).dir);
+}
+
+const missingFiles = (id: ModelId) => MODEL_FILES.filter(file => !existsSync(join(modelPath(id), file)));
+
+/** The chosen model, or another installed one, so having a single model needs no setting. */
+function pickModel(wanted?: ModelId): ModelId {
+    const chosen = wanted && Object.hasOwn(MODELS, wanted) ? wanted : "peel";
+    if (!missingFiles(chosen).length) return chosen;
+    return (Object.keys(MODELS) as ModelId[]).find(id => !missingFiles(id).length) ?? chosen;
 }
 
 let sherpa: any = null;
 let recognizer: any = null;
+let recognizerModel: ModelId | undefined;
 let loading: Promise<any> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
@@ -81,7 +105,7 @@ let queue: Promise<unknown> = Promise.resolve();
 let busyCount = 0;
 let savedPriority: number | undefined;
 
-async function lowPriority<T>(model: ModelId | undefined, work: () => Promise<T>): Promise<T> {
+async function lowPriority<T>(model: ModelId, work: () => Promise<T>): Promise<T> {
     if (!getModel(model).lowPriority) return work();
 
     if (busyCount++ === 0) {
@@ -146,7 +170,7 @@ function scheduleIdleUnload(minutes: number) {
  * Loads the model off the main thread (createAsync), so Discord doesn't freeze for the
  * ~2.5 s load. Callers that arrive while it is loading share the same load.
  */
-function getOrCreateRecognizer(threads: number, modelId?: ModelId): Promise<any> {
+function getOrCreateRecognizer(threads: number, modelId: ModelId): Promise<any> {
     if (recognizer) return Promise.resolve(recognizer);
     if (loading) return loading;
 
@@ -182,6 +206,7 @@ function getOrCreateRecognizer(threads: number, modelId?: ModelId): Promise<any>
     loading = lowPriority(modelId, () => create)
         .then(rec => {
             recognizer = rec;
+            recognizerModel = modelId;
             return rec;
         })
         .finally(() => {
@@ -197,13 +222,13 @@ export function getStatus(_?: IpcMainInvokeEvent, model?: ModelId) {
     const missing: string[] = [];
 
     if (!existsSync(runtimeModulePath())) missing.push("runtime/sherpa-onnx-node");
-    for (const f of MODEL_FILES) {
-        if (!existsSync(join(modelPath(model), f))) missing.push(`model/${f}`);
-    }
+    const used = pickModel(model);
+    missing.push(...missingFiles(used).map(file => `model/${file}`));
 
     return {
         ready: missing.length === 0,
         missing,
+        model: getModel(used).name,
         dataDir: dir,
         loaded: recognizer != null,
     };
@@ -263,7 +288,7 @@ export function warmUp(_: IpcMainInvokeEvent, threads?: number, idleMinutes?: nu
     if (!getStatus(_, model).ready) return { ok: false as const };
 
     scheduleIdleUnload(idleMinutes ?? 5);
-    getOrCreateRecognizer(threads ?? 6, model).catch(() => { });
+    getOrCreateRecognizer(threads ?? 6, pickModel(model)).catch(() => { });
     return { ok: true as const };
 }
 
@@ -343,7 +368,7 @@ function applyMarks(text: string) {
     return words.join(" ");
 }
 
-async function decode(rec: any, samples: Float32Array, model?: ModelId): Promise<string> {
+async function decode(rec: any, samples: Float32Array, model: ModelId): Promise<string> {
     const stream = rec.createStream();
     try {
         stream.acceptWaveform({ sampleRate: SAMPLE_RATE, samples });
@@ -385,12 +410,17 @@ async function transcribeNow(pcm: Float32Array, opts?: TranscribeOptions): Promi
             return { ok: true, text: "" };
         }
 
-        const rec = await getOrCreateRecognizer(opts?.threads ?? 6, opts?.model);
+        // Another model may still be loaded, for example after installing or choosing a new one.
+        const model = pickModel(opts?.model);
+        if (loading) await loading.catch(() => { });
+        if (recognizerModel !== model) disposeRecognizer();
+
+        const rec = await getOrCreateRecognizer(opts?.threads ?? 6, model);
         scheduleIdleUnload(opts?.idleMinutes ?? 5);
 
         const parts: string[] = [];
-        for (const piece of getModel(opts?.model).splits ? splitAudio(pcm) : [pcm]) {
-            parts.push(applyMarks(await decode(rec, piece, opts?.model)));
+        for (const piece of getModel(model).splits ? splitAudio(pcm) : [pcm]) {
+            parts.push(applyMarks(await decode(rec, piece, model)));
         }
         const text = parts.filter(Boolean).join(" ");
 

@@ -13,6 +13,7 @@
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
   <a href="#install-with-claude-code"><b>Install with Claude</b></a> ·
+  <a href="#speech-models"><b>Speech models</b></a> ·
   <a href="docs/details.md#settings"><b>Settings</b></a> ·
   <a href="docs/details.md"><b>Details</b></a>
 </p>
@@ -45,7 +46,7 @@
 
 - **Windows (x64)** and the normal Discord desktop app
 - **[Git](https://git-scm.com/downloads)** and **[Node.js 22 or newer](https://nodejs.org)**
-- **Voice messages in English.** The speech models don't understand other languages.
+- **Voice messages in English.** For other languages, [use your own model](#use-your-own-model).
 
 <h2 align="center">Install</h2>
 
@@ -66,11 +67,24 @@ It takes about 10 minutes. Run these in PowerShell, one line at a time.
    git clone https://github.com/ejux/voiceTranscribe src/userplugins/voiceTranscribe
    ```
 
-3. Build Vencord, then download the speech engine (~25 MB) and model (71 MB).
+3. Build Vencord.
 
    ```powershell
    node scripts/build/build.mjs
-   node src/userplugins/voiceTranscribe/setup.mjs
+   ```
+
+   Then install **one** speech model. The first time, this also downloads the speech engine (~25 MB).
+
+   **Peel Listen 1**, 71 MB. Small and fast, so pick this if you're not sure.
+
+   ```powershell
+   node src/userplugins/voiceTranscribe/setup.mjs peel
+   ```
+
+   **NVIDIA Parakeet TDT 0.6B v2**, 661 MB. A much bigger model that uses more memory.
+
+   ```powershell
+   node src/userplugins/voiceTranscribe/setup.mjs parakeet
    ```
 
 4. Fully quit Discord (right-click its tray icon, **Quit Discord**), then connect it to this build.
@@ -84,6 +98,44 @@ It takes about 10 minutes. Run these in PowerShell, one line at a time.
 
 If a Discord update removes Vencord, repeat step 4. For anything else, see
 [troubleshooting](docs/details.md#troubleshooting).
+
+<h2 align="center">Speech models</h2>
+
+Run these in your `Vencord` folder. With one model installed, the plugin uses it automatically. With
+more than one, choose under **Speech model** in the plugin settings.
+
+| I want to | Command |
+|---|---|
+| Add or switch to Peel Listen 1 | `node src/userplugins/voiceTranscribe/setup.mjs peel` |
+| Add or switch to Parakeet | `node src/userplugins/voiceTranscribe/setup.mjs parakeet` |
+| Remove Peel Listen 1 | `node src/userplugins/voiceTranscribe/setup.mjs remove peel` |
+| Remove Parakeet | `node src/userplugins/voiceTranscribe/setup.mjs remove parakeet` |
+| See what's installed | `node src/userplugins/voiceTranscribe/setup.mjs list` |
+
+If it says a model is in use, click **Unload model now** in the plugin settings and try again.
+
+### Use your own model
+
+1. Find one on Hugging Face:
+   **[English models](https://huggingface.co/models?library=sherpa-onnx&pipeline_tag=automatic-speech-recognition&language=en&sort=trending)** ·
+   **[all languages](https://huggingface.co/models?library=sherpa-onnx&pipeline_tag=automatic-speech-recognition&sort=trending)** ·
+   **[more that usually fit](https://huggingface.co/models?search=sherpa-onnx+transducer)**
+2. Open its **Files** tab and check that it has:
+   - three `.onnx` files with `encoder`, `decoder` and `joiner` in their names
+   - a `tokens.txt` in the same folder
+   - no "streaming" in its name, because those don't work here
+3. Install it with its name from the top of the page:
+
+   ```powershell
+   node src/userplugins/voiceTranscribe/setup.mjs custom owner/model
+   ```
+
+Not every search result fits. The command checks the files and tests the model before installing it, and
+tells you if it won't work. If the model has several versions, it lists the folder names to add at the
+end. You can have one custom model at a time. To remove it, use `remove custom`.
+
+Whisper models don't work. The model has to be public and made for 16 kHz audio, and some write in
+all capitals without punctuation.
 
 <h2 align="center">Install with Claude Code</h2>
 

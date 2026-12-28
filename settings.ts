@@ -91,8 +91,8 @@ function ToolsPanel() {
 
     let model = "Checking...";
     if (status) {
-        if (!status.ready) model = `Not installed (missing ${status.missing.join(", ")}). Run setup.mjs.`;
-        else model = status.loaded ? "Installed, loaded in RAM" : "Installed, not loaded";
+        if (!status.ready) model = `${status.model}, not installed. Run setup.mjs.`;
+        else model = `${status.model}, ${status.loaded ? "loaded in RAM" : "not loaded"}`;
     }
 
     let cache = "Checking...";
@@ -123,10 +123,11 @@ export const settings = definePluginSettings({
     },
     model: {
         type: OptionType.SELECT,
-        description: "Speech model. Each one needs its own download first (see the README). Saved transcripts stay as they are.",
+        description: "Speech model to use when more than one is installed. Run setup.mjs to install or remove models (see the README).",
         options: [
             { label: "Peel Listen 1 (71 MB)", value: "peel", default: true },
             { label: "Parakeet TDT 0.6B v2 (661 MB)", value: "parakeet" },
+            { label: "My own model", value: "custom" },
         ] as const,
         onChange: () => void Native.unload().catch(() => { }),
     },
