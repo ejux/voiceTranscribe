@@ -40,7 +40,7 @@
 - **Private:** the audio is downloaded from Discord and transcribed on your PC. It isn't sent to anyone.
 - **Saved:** a transcript is kept after the first time, so opening it again is instant, even after a restart.
 - **Easy to copy:** hover the message and use **Copy voice note**.
-- **Fits in:** the card takes its colours from your Discord theme.
+- **Fits in:** the card takes its colors from your Discord theme.
 
 <h2 align="center">What you need</h2>
 
