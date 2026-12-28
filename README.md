@@ -102,5 +102,10 @@ Paste this:
 </p>
 
 <p align="center">
+  <b>AI disclosure:</b> this plugin was made with AI, including its code, text and images.<br>
+  If you don't like AI, don't use it.
+</p>
+
+<p align="center">
   <sub>Released under GPL-3.0-or-later. Speech model: <a href="https://huggingface.co/BananaPeelLabs/peel-listen-1">Peel Listen 1</a> by Banana Peel Labs. Not affiliated with Discord or Vencord. Client mods are against Discord's terms, so use it at your own risk.</sub>
 </p>
